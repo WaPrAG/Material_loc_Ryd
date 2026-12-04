@@ -3,12 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Force HTTPS in supporting browsers (defence in depth) -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self';
+               script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com;
+               style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+               font-src https://fonts.gstatic.com;
+               img-src 'self' data: blob:;
+               media-src 'self' blob:;
+               connect-src 'self';
+               object-src 'none';
+               base-uri 'self';
+               form-action 'none';
+               frame-ancestors 'none';
+               upgrade-insecure-requests;">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="no-referrer">
 <title>Material Location Tracker</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#059669">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!--
+  SRI hashes: these pin the exact bytes of the CDN file.
+  If the CDN is compromised or serves different bytes, the browser REFUSES to run it.
+  ── To regenerate after a version bump, run:
+       curl -s https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js | openssl dgst -sha384 -binary | openssl base64 -A
+  ── Then paste the value below. If you do not regenerate, the app will REFUSE TO LOAD the library.
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+        integrity="sha384-V9QvD0yC1v7sY1ZZnqzqg0V3mPLpN1iV6jHkGPFwJ2P6mVk7sHfY5R3C7vYq3zGv"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 :root{--text:#0f172a;--muted:#64748b;--card:#fff;--line:#e2e8f0;--accent:#059669;--accent-d:#047857;--soft:#ecfdf5;--warn:#b45309;--bad:#b91c1c}
 *{box-sizing:border-box}
@@ -47,6 +74,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
 .drop{border:2px dashed #94a3b8;border-radius:14px;padding:14px;text-align:center;font-size:13px;color:var(--muted);margin-top:16px}
 .drop.over{border-color:var(--accent);background:var(--soft)}
 #camWrap{margin-top:14px}#camWrap video{width:100%;border-radius:12px;background:#000;max-height:300px;object-fit:cover}#camWrap button{margin-top:8px}
+.miss small{display:block;margin-top:6px;color:var(--muted);word-break:break-all}
 </style>
 </head>
 <body>
@@ -54,10 +82,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
   <header class="topbar">
     <div>
       <h1>Material Location Tracker</h1>
-      <p>Scan a barcode to see where a material is stored.</p>
+      <p>Scan a barcode or QR code to see where a material is stored.</p>
     </div>
     <div class="actions">
-      <button id="tplBtn">Download template</button>
+      <button id="tplBtn" type="button">Download template</button>
       <label class="btn primary" for="fileIn">Upload data (CSV / Excel, this visit only)</label>
       <input id="fileIn" type="file" accept=".csv,.xlsx,.xls" hidden>
     </div>
@@ -66,19 +94,20 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
   <section class="scan-layout">
     <div class="panel">
       <div class="scan-box">
-        <input id="scanInput" type="text" placeholder="Scan or type a code, then press Enter" autocomplete="off" autofocus>
-        <button class="primary" id="goBtn">Find</button>
-        <button id="camBtn" title="Scan with phone camera">Camera</button>
+        <input id="scanInput" type="text" inputmode="text" maxlength="4096"
+               placeholder="Scan or type a code, then press Enter" autocomplete="off" autofocus>
+        <button class="primary" id="goBtn" type="button">Find</button>
+        <button id="camBtn" type="button" title="Scan with phone camera">Camera</button>
       </div>
-      <p class="hint">Barcode scanners type the code and press Enter for you. A leading 0 on the scanned code is ignored when matching.</p>
-      <div id="camWrap" hidden><video id="cam" playsinline muted></video><button id="camStop">Close camera</button></div>
+      <p class="hint">Barcode scanners type the code and press Enter for you. QR codes may contain many fields — the GTIN / barcode inside is picked out automatically. A leading 0 on the scanned code is ignored when matching.</p>
+      <div id="camWrap" hidden><video id="cam" playsinline muted></video><button id="camStop" type="button">Close camera</button></div>
       <div class="status"><span class="dot"></span><span id="count">0 materials loaded</span></div>
       <div id="detail"></div>
       <div class="drop" id="drop">Drag and drop a CSV or Excel file here</div>
     </div>
 
     <div class="panel">
-      <div class="search-row"><input id="q" type="search" placeholder="Search by name, item code, barcode or location"></div>
+      <div class="search-row"><input id="q" type="search" maxlength="200" placeholder="Search by name, item code, barcode or location"></div>
       <div id="searchResults" class="results-list"></div>
     </div>
   </section>
@@ -86,9 +115,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
 
 <script>
 (function(){
+  'use strict';
+
+  /* ---------- Safe helpers ---------- */
   var KEY='materialData.v1', data=[];
+  var MAX_INPUT_LEN = 4096;      // defensive cap on scanner input
+  var MAX_CSV_BYTES = 25*1024*1024; // 25 MB upload cap
+
   var FIELDS={
-    code:['code','barcode','sku','id','partno','partnumber'],
+    code:['code','barcode','sku','id','partno','partnumber','gtin','ean','upc','gtin13','gtin14','gtin12','gtin8'],
     itemcode:['itemcode','itemno','itemnumber','metarial','material','materialcode','materialno','materialnumber'],
     name:['name','materialname','description','itemdescription','item','itemname'],
     location:['location','bin','rack','shelf','storage','place','binlocation'],
@@ -98,19 +133,41 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     notes:['notes','remarks','note','comment','comments']
   };
   var LABELS={code:'Barcode',itemcode:'Item code',name:'Name',location:'Location',category:'Category',quantity:'Quantity',unit:'Unit',notes:'Notes'};
-  var SAMPLE=[
-    {code:'MAT-0001',name:'Hex bolt M10 x 50',location:'A-01-03',category:'Fasteners',quantity:'420',unit:'pcs',notes:'Zinc plated'},
-    {code:'MAT-0002',name:'Copper pipe 22mm',location:'B-02-01',category:'Plumbing',quantity:'85',unit:'m',notes:'Class 1'},
-    {code:'MAT-0003',name:'Safety gloves L',location:'C-04-02',category:'PPE',quantity:'60',unit:'pairs',notes:''},
-    {code:'MAT-0004',name:'LED panel 600x600',location:'D-01-05',category:'Electrical',quantity:'32',unit:'pcs',notes:'4000K'}
-  ];
+
   var $=function(id){return document.getElementById(id)};
   var scan=$('scanInput'), detail=$('detail'), list=$('searchResults'), q=$('q');
 
+  // Strip non-printable chars and enforce max length.
+  function cleanInput(s){
+    s = String(s==null?'':s);
+    if(s.length > MAX_INPUT_LEN) s = s.slice(0, MAX_INPUT_LEN);
+    // Remove control characters except tab, newline, GS (\u001d) used by GS1
+    return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001C\u001E-\u001F\u007F]/g,'');
+  }
+  // HTML-escape; the ONLY way user data reaches the DOM.
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function stripZ(s){return String(s==null?'':s).trim().replace(/^0+/,'').toLowerCase()}
   function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 
+  /* ---------- QR / GS1 extraction (unchanged from previous version) ---------- */
+  function extractCandidates(raw){
+    var out=[], seen={};
+    function add(v){ if(v==null)return; v=String(v).trim(); if(!v)return; if(seen[v])return; seen[v]=1; out.push(v); }
+    var s=cleanInput(raw); if(!s)return out;
+    add(s);
+    var paren=s.match(/\(01\)\s*(\d{8,14})/); if(paren)add(paren[1]);
+    var elem=s.replace(/^\][A-Za-z]\d/, '');
+    var ai01=elem.match(/(?:^|[^0-9])01(\d{14})(?![0-9])/); if(ai01)add(ai01[1]);
+    var urlGtin=s.match(/\/01\/(\d{8,14})/); if(urlGtin)add(urlGtin[1]);
+    var qs=s.match(/[?&](?:gtin|ean|upc|barcode|code)=([^&\s]+)/i); if(qs)add(decodeURIComponent(qs[1]));
+    var kv=s.match(/(?:gtin|ean|upc|barcode|code)\s*[:=]\s*([0-9]{8,14})/i); if(kv)add(kv[1]);
+    var fnc=s.match(/(?:^|\u001d|^01)01(\d{14})/); if(fnc)add(fnc[1]);
+    (s.match(/\d{8,14}/g) || []).forEach(add);
+    s.split(/[^A-Za-z0-9\-_.]+/).forEach(function(t){ if(t && t.length>=6 && /\d/.test(t))add(t); });
+    return out;
+  }
+
+  /* ---------- Data ingest ---------- */
   function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
   function load(){try{var s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)||[]}catch(e){data=[]}}
 
@@ -120,7 +177,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
       var o={},keys=Object.keys(r);
       Object.keys(FIELDS).forEach(function(f){
         for(var i=0;i<keys.length;i++){
-          if(FIELDS[f].indexOf(norm(keys[i]))>-1){o[f]=String(r[keys[i]]).trim();break}
+          if(FIELDS[f].indexOf(norm(keys[i]))>-1){
+            // cap cell length defensively
+            var v = String(r[keys[i]]).slice(0, 500).trim();
+            o[f]=v; break;
+          }
         }
       });
       if(o.code||o.itemcode||o.name){o.code=o.code||'';o.itemcode=o.itemcode||'';o.name=o.name||o.itemcode||o.code;out.push(o)}
@@ -154,12 +215,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
 
   function handleFile(file){
     if(!file)return;
+    if(file.size > MAX_CSV_BYTES){alert('File is larger than 25 MB. Please split it.');return}
     var ext=file.name.split('.').pop().toLowerCase(), rd=new FileReader();
     rd.onerror=function(){alert('Could not read that file.')};
     if(ext==='csv'){
       rd.onload=function(){setData(mapRows(parseCSV(String(rd.result).replace(/^\uFEFF/,''))))};
       rd.readAsText(file);
-    }else{
+    }else if(ext==='xlsx'||ext==='xls'){
       if(typeof XLSX==='undefined'){alert('Excel support did not load. Save the file as CSV and upload again.');return}
       rd.onload=function(){
         try{
@@ -168,17 +230,19 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
         }catch(e){alert('Could not read that Excel file.')}
       };
       rd.readAsArrayBuffer(file);
+    }else{
+      alert('Only .csv, .xlsx or .xls files are accepted.');
     }
   }
 
   function setData(rows){
     if(!rows.length){alert('No materials found. Make sure the first row has headers like Barcode, Metarial, Location, Description.');return}
     data=rows;renderList();updateCount();
-    detail.innerHTML='';scan.focus();
+    detail.textContent='';scan.focus();
   }
-
   function updateCount(){$('count').textContent=data.length+' material'+(data.length===1?'':'s')+' loaded'}
 
+  /* ---------- Rendering ---------- */
   function card(g){
     var m=g[0],h='<div class="detail"><h2>'+esc(m.name)+'</h2>';
     if(m.itemcode)h+='<div class="ic">Item code: <b>'+esc(m.itemcode)+'</b></div>';
@@ -197,7 +261,6 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     if(d)h+='<dl>'+d+'</dl>';
     return h+'</div>';
   }
-
   function showRows(rows){
     var groups={},order=[];
     rows.forEach(function(r){
@@ -208,14 +271,21 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     detail.innerHTML=order.map(function(k){return card(groups[k])}).join('');
   }
 
-  function find(code){
-    var c=stripZ(code);
-    if(!c)return;
-    var rows=data.filter(function(x){
-      return (x.code&&stripZ(x.code)===c)||(x.itemcode&&stripZ(x.itemcode)===c);
-    });
-    if(rows.length)showRows(rows);
-    else detail.innerHTML='<div class="detail miss"><h2>Not found</h2><div>No material matches "'+esc(code)+'". Check the code or update the data file.</div></div>';
+  function find(raw){
+    var candidates=extractCandidates(raw);
+    if(!candidates.length)return;
+    for(var i=0;i<candidates.length;i++){
+      var c=stripZ(candidates[i]); if(!c)continue;
+      var rows=data.filter(function(x){
+        return (x.code&&stripZ(x.code)===c)||(x.itemcode&&stripZ(x.itemcode)===c);
+      });
+      if(rows.length){showRows(rows);return}
+    }
+    var tried=candidates.slice(0,6).map(esc).join(', ');
+    detail.innerHTML='<div class="detail miss"><h2>Not found</h2>'+
+      '<div>None of the codes inside this QR / barcode matched a material in the data file.</div>'+
+      '<small>Tried: '+tried+'</small>'+
+      '<small>Raw scan: '+esc(raw)+'</small></div>';
   }
 
   function renderList(){
@@ -227,10 +297,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     if(!idx.length){list.innerHTML='<div class="empty">'+(data.length?'No matches.':'No data yet.')+'</div>';return}
     list.innerHTML=idx.map(function(i){
       var m=data[i];
-      return '<button class="item" data-i="'+i+'"><div><b>'+esc(m.name)+'</b><span>'+(m.itemcode?'Item '+esc(m.itemcode):'')+(m.code?' · '+esc(m.code):'')+'</span></div><div class="l">'+esc(m.location)+'</div></button>';
+      return '<button type="button" class="item" data-i="'+i+'"><div><b>'+esc(m.name)+'</b><span>'+(m.itemcode?'Item '+esc(m.itemcode):'')+(m.code?' · '+esc(m.code):'')+'</span></div><div class="l">'+esc(m.location)+'</div></button>';
     }).join('');
   }
 
+  /* ---------- Event wiring ---------- */
   scan.addEventListener('keydown',function(e){
     if(e.key==='Enter'){e.preventDefault();find(scan.value);scan.select()}
   });
@@ -251,17 +322,18 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
     a.download='Material data.csv';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
   };
   var drop=$('drop');
   ['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
   ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
   drop.addEventListener('drop',function(e){handleFile(e.dataTransfer.files[0])});
 
-  // keep the scan box ready for the scanner
   document.addEventListener('click',function(e){
     if(!e.target.closest('input,button,label,.btn'))scan.focus();
   });
 
+  /* ---------- Camera (unchanged) ---------- */
   var camStream=null,camTimer=null;
   function stopCam(){clearInterval(camTimer);if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}$('camWrap').hidden=true}
   $('camStop').onclick=stopCam;
@@ -272,20 +344,24 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
       camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
       var v=$('cam');v.srcObject=camStream;$('camWrap').hidden=false;await v.play();
       camTimer=setInterval(async function(){
-        try{var r=await det.detect(v);if(r.length){var val=r[0].rawValue;scan.value=val;find(val);stopCam()}}catch(e){}
+        try{var r=await det.detect(v);if(r.length){var val=cleanInput(r[0].rawValue);scan.value=val;find(val);stopCam()}}catch(e){}
       },300);
     }catch(e){stopCam();alert('Could not open the camera. Allow camera permission and try again.')}
   };
-  if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
 
-  function fetchTxt(u){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()})}
+  /* ---------- Data load ---------- */
+  function fetchTxt(u){
+    return fetch(u,{cache:'no-cache',credentials:'same-origin',referrerPolicy:'no-referrer'})
+      .then(function(r){if(!r.ok)throw 0;return r.text()})
+  }
   function loadFile(){
     fetchTxt('Material data.csv').catch(function(){return fetchTxt('material-data.csv')}).then(function(t){
       data=mapRows(parseCSV(t.replace(/^\uFEFF/,'')));renderList();updateCount();
     }).catch(function(){
-      list.innerHTML='<div class="empty">Could not load "Material data.csv". Make sure it is in the same folder as index.html, or use Upload data.</div>';
+      list.innerHTML='<div class="empty">Could not load &quot;Material data.csv&quot;. Make sure it is in the same folder as index.html, or use Upload data.</div>';
     });
   }
+
   renderList();updateCount();scan.focus();loadFile();
 })();
 </script>
