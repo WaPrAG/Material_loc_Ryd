@@ -2,117 +2,134 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Material Location Tracker</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#059669">
+<meta name="theme-color" content="#0f766e">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--text:#0f172a;--muted:#64748b;--card:#fff;--line:#e2e8f0;--accent:#059669;--accent-d:#047857;--soft:#ecfdf5;--warn:#b45309;--bad:#b91c1c}
+:root{--text:#0f172a;--muted:#64748b;--card:#fff;--line:#e2e8f0;--accent:#0f766e;--accent-d:#115e59;--soft:#ecfdf5;--bad:#b91c1c}
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:linear-gradient(135deg,#ecfdf5,#f8fafc 45%,#eef2ff);color:var(--text);min-height:100vh}
-.app-shell{max-width:1200px;margin:0 auto;padding:20px}
-.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.topbar h1{font-size:22px;margin:0;font-weight:700}
-.topbar p{margin:2px 0 0;color:var(--muted);font-size:14px}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#ecfdf5,#f8fafc 45%,#eef2ff);color:var(--text);min-height:100vh}
+.app{max-width:1200px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(135deg,#0f766e,#0f172a);color:#fff;border-radius:22px;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.eyebrow{text-transform:uppercase;letter-spacing:.15em;font-size:11px;font-weight:800;color:#a7f3d0;margin:0 0 4px}
+.hero h1{margin:0;font-size:clamp(22px,4vw,34px)}
+.hero p.sub{margin:4px 0 0;color:#d1fae5;font-size:14px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
-button,.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--text);padding:9px 14px;border-radius:10px;cursor:pointer}
-button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:hover{background:var(--accent-d)}
-button:focus-visible,input:focus-visible{outline:3px solid #6ee7b7;outline-offset:2px}
-.scan-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
-@media(max-width:820px){.scan-layout{grid-template-columns:1fr}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+button,.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer}
+.hero button,.hero .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
+.hero .btn.primary{background:#fff;color:var(--accent);border-color:#fff}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6ee7b7;outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
 .scan-box{display:flex;gap:8px}
-.scan-box input{flex:1;font:inherit;font-size:18px;padding:14px 16px;border:2px solid var(--accent);border-radius:12px;min-width:0}
+.scan-box input{flex:1;font:inherit;font-size:18px;padding:14px 16px;border:2px solid var(--accent);border-radius:14px;min-width:0}
 .hint{color:var(--muted);font-size:13px;margin:8px 0 0}
-.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:14px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--accent)}
-.detail{margin-top:16px;border-radius:14px;padding:18px;background:var(--soft);border:1px solid #a7f3d0}
-.detail.miss{background:#fef2f2;border-color:#fecaca}
-.detail h2{margin:0 0 4px;font-size:20px}
-.ic{font-size:16px;margin-top:4px}.bc{font-size:13px;color:var(--muted)}
-.loc{display:inline-block;margin:10px 8px 0 0;padding:8px 14px;border-radius:10px;background:var(--text);color:#fff;font-weight:700;font-size:18px}
-dl{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;margin:10px 0 0;font-size:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);margin-right:6px}
+select{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.ready{text-align:center;padding:34px 8px;color:var(--muted)}
+.ready .ic0{font-size:54px;color:var(--accent)}
+.ready h2{margin:6px 0 0;color:var(--text)}
+.card{margin-top:14px;border-radius:18px;padding:16px;background:var(--soft);border:1px solid #a7f3d0}
+.card.miss{background:#fef2f2;border-color:#fecaca}
+.pill{display:inline-block;background:#dcfce7;color:#166534;border-radius:999px;padding:5px 11px;font-weight:800;font-size:12px}
+.pill.bad{background:#fee2e2;color:#991b1b}
+.card h2{margin:10px 0 2px;font-size:20px}
+.meta{font-size:13px;color:var(--muted);margin-top:3px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.box{background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px 8px;text-align:center}
+.box span{display:block;font-size:12px;letter-spacing:.14em;font-weight:800;color:var(--muted)}
+.box strong{display:block;font-size:clamp(34px,9vw,64px);line-height:1;color:var(--accent);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.box.one{grid-column:1/-1}
+dl{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:12px 0 0;font-size:14px}
 dt{color:var(--muted)}dd{margin:0;font-weight:500}
-.results-list{display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow:auto}
-.search-row input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
-.item{text-align:left;width:100%;display:flex;justify-content:space-between;gap:10px;padding:12px;border-radius:12px;background:#f8fafc}
-.item:hover{border-color:var(--accent)}
+.search input{width:100%;font:inherit;padding:12px 14px;border:2px solid var(--line);border-radius:14px;margin-bottom:10px}
+.list{display:flex;flex-direction:column;gap:8px;max-height:68vh;overflow:auto}
+.item{text-align:left;width:100%;display:flex;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:#f8fafc}
+.item:hover{border-color:var(--accent);background:#f0fdfa}
 .item b{display:block;font-size:14px}.item span{color:var(--muted);font-size:12px}
-.item .l{font-weight:700;font-size:13px;white-space:nowrap;color:var(--accent-d)}
-.empty{color:var(--muted);font-size:14px;padding:16px 4px}
-.drop{border:2px dashed #94a3b8;border-radius:14px;padding:14px;text-align:center;font-size:13px;color:var(--muted);margin-top:16px}
+.item .l{font-weight:800;font-size:13px;white-space:nowrap;color:var(--accent-d)}
+.empty{color:var(--muted);font-size:14px;padding:14px 4px}
+.drop{border:2px dashed #94a3b8;border-radius:14px;padding:12px;text-align:center;font-size:13px;color:var(--muted);margin-top:14px}
 .drop.over{border-color:var(--accent);background:var(--soft)}
-#camWrap{margin-top:14px}#camWrap video{width:100%;border-radius:12px;background:#000;max-height:300px;object-fit:cover}#camWrap button{margin-top:8px}
+#camWrap video{width:100%;border-radius:14px;background:#000;max-height:300px;object-fit:cover;margin-top:12px}
+#camWrap button{margin-top:8px}
+@media(max-width:560px){.app{padding:8px}.hero{border-radius:16px;padding:14px}.panel{padding:12px;border-radius:16px}.scan-box input{font-size:16px;padding:12px}dl{grid-template-columns:90px 1fr}}
 </style>
 </head>
 <body>
-<main class="app-shell">
-  <header class="topbar">
+<main class="app">
+  <header class="hero">
     <div>
+      <p class="eyebrow">Warehouse Scanner System</p>
       <h1>Material Location Tracker</h1>
-      <p>Scan a barcode to see where a material is stored.</p>
+      <p class="sub">Scan a barcode or QR code to see where a material is stored.</p>
     </div>
     <div class="actions">
       <button id="tplBtn">Download template</button>
-      <label class="btn primary" for="fileIn">Upload data (CSV / Excel, this visit only)</label>
+      <label class="btn primary" for="fileIn">Upload data (CSV / Excel)</label>
       <input id="fileIn" type="file" accept=".csv,.xlsx,.xls" hidden>
     </div>
   </header>
 
-  <section class="scan-layout">
+  <section class="layout">
     <div class="panel">
       <div class="scan-box">
-        <input id="scanInput" type="text" placeholder="Scan or type a code, then press Enter" autocomplete="off" autofocus>
+        <input id="scanInput" type="text" placeholder="Scan or type code, then Enter" autocomplete="off" autofocus>
         <button class="primary" id="goBtn">Find</button>
         <button id="camBtn" title="Scan with phone camera">Camera</button>
       </div>
-      <p class="hint">Barcode scanners type the code and press Enter for you. A leading 0 on the scanned code is ignored when matching.</p>
+      <p class="hint">Scanners type the code and press Enter. Leading 0s are ignored, and long GS1 QR codes are read for their barcode automatically.</p>
       <div id="camWrap" hidden><video id="cam" playsinline muted></video><button id="camStop">Close camera</button></div>
-      <div class="status"><span class="dot"></span><span id="count">0 materials loaded</span></div>
-      <div id="detail"></div>
+      <div class="bar">
+        <span><span class="dot"></span><span id="count">0 materials loaded</span></span>
+        <label id="whWrap" hidden>Warehouse <select id="wh"></select></label>
+      </div>
+      <div id="detail"><div class="ready"><div class="ic0">▣</div><h2>Ready to scan</h2><p>The location will appear here in large size.</p></div></div>
       <div class="drop" id="drop">Drag and drop a CSV or Excel file here</div>
     </div>
 
     <div class="panel">
-      <div class="search-row"><input id="q" type="search" placeholder="Search by name, item code, barcode or location"></div>
-      <div id="searchResults" class="results-list"></div>
+      <div class="search"><input id="q" type="search" placeholder="Search by name, item code, barcode or location"></div>
+      <div id="searchResults" class="list"></div>
     </div>
   </section>
 </main>
 
 <script>
 (function(){
-  var KEY='materialData.v1', data=[];
+  var data=[], index={}, activeWh='';
   var FIELDS={
     code:['code','barcode','sku','id','partno','partnumber'],
     itemcode:['itemcode','itemno','itemnumber','metarial','material','materialcode','materialno','materialnumber'],
     name:['name','materialname','description','itemdescription','item','itemname'],
     location:['location','bin','rack','shelf','storage','place','binlocation'],
+    zone:['zone','area','section'],
+    warehouse:['warehouse','wh','city','site'],
     category:['category','type','group'],
     quantity:['quantity','qty','stock','onhand'],
     unit:['unit','uom'],
     notes:['notes','remarks','note','comment','comments']
   };
-  var LABELS={code:'Barcode',itemcode:'Item code',name:'Name',location:'Location',category:'Category',quantity:'Quantity',unit:'Unit',notes:'Notes'};
-  var SAMPLE=[
-    {code:'MAT-0001',name:'Hex bolt M10 x 50',location:'A-01-03',category:'Fasteners',quantity:'420',unit:'pcs',notes:'Zinc plated'},
-    {code:'MAT-0002',name:'Copper pipe 22mm',location:'B-02-01',category:'Plumbing',quantity:'85',unit:'m',notes:'Class 1'},
-    {code:'MAT-0003',name:'Safety gloves L',location:'C-04-02',category:'PPE',quantity:'60',unit:'pairs',notes:''},
-    {code:'MAT-0004',name:'LED panel 600x600',location:'D-01-05',category:'Electrical',quantity:'32',unit:'pcs',notes:'4000K'}
-  ];
+  var LABELS={category:'Category',quantity:'Quantity',unit:'Unit',notes:'Notes'};
   var $=function(id){return document.getElementById(id)};
-  var scan=$('scanInput'), detail=$('detail'), list=$('searchResults'), q=$('q');
+  var scan=$('scanInput'),detail=$('detail'),list=$('searchResults'),q=$('q');
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function stripZ(s){return String(s==null?'':s).trim().replace(/^0+/,'').toLowerCase()}
   function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+  function digits(s){return String(s||'').replace(/\D/g,'')}
 
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
-  function load(){try{var s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)||[]}catch(e){data=[]}}
+  function beep(ok){
+    try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();
+    o.connect(g);g.connect(c.destination);o.frequency.value=ok?900:220;g.gain.setValueAtTime(.05,c.currentTime);o.start();o.stop(c.currentTime+.09)}catch(e){}
+  }
 
   function mapRows(rows){
     var out=[];
@@ -120,10 +137,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
       var o={},keys=Object.keys(r);
       Object.keys(FIELDS).forEach(function(f){
         for(var i=0;i<keys.length;i++){
-          if(FIELDS[f].indexOf(norm(keys[i]))>-1){o[f]=String(r[keys[i]]).trim();break}
+          if(FIELDS[f].indexOf(norm(keys[i]))>-1&&String(r[keys[i]]).trim()!==''){o[f]=String(r[keys[i]]).trim();break}
         }
       });
-      if(o.code||o.itemcode||o.name){o.code=o.code||'';o.itemcode=o.itemcode||'';o.name=o.name||o.itemcode||o.code;out.push(o)}
+      if(o.code||o.itemcode||o.name){o.code=o.code||'';o.itemcode=o.itemcode||'';o.name=o.name||o.itemcode||o.code;o.location=o.location||'';out.push(o)}
     });
     return out;
   }
@@ -132,11 +149,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     var rows=[],row=[],cur='',inQ=false,i,c;
     for(i=0;i<text.length;i++){
       c=text[i];
-      if(inQ){
-        if(c==='"'&&text[i+1]==='"'){cur+='"';i++}
-        else if(c==='"')inQ=false;
-        else cur+=c;
-      }else if(c==='"')inQ=true;
+      if(inQ){if(c==='"'&&text[i+1]==='"'){cur+='"';i++}else if(c==='"')inQ=false;else cur+=c}
+      else if(c==='"')inQ=true;
       else if(c===','){row.push(cur);cur=''}
       else if(c==='\n'||c==='\r'){
         if(c==='\r'&&text[i+1]==='\n')i++;
@@ -152,9 +166,124 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     return rows.map(function(r){var o={};head.forEach(function(h,k){o[h]=r[k]||''});return o});
   }
 
+  // Build lookup: barcode / item code (leading zeros removed) -> rows
+  function buildIndex(){
+    index={};
+    data.forEach(function(r,i){
+      [r.code,r.itemcode].forEach(function(v){
+        var k=stripZ(v);
+        if(k){(index[k]=index[k]||[]);if(index[k].indexOf(r)<0)index[k].push(r)}
+      });
+    });
+  }
+
+  // Candidate keys for a scan: raw, digits only, GS1 (01)+GTIN-14, common inner lengths
+  function candidates(v){
+    var raw=String(v||'').trim(),set={},out=[];
+    function add(x){x=stripZ(x);if(x&&!set[x]){set[x]=1;out.push(x)}}
+    add(raw);
+    var d=digits(raw);
+    if(d){
+      add(d);
+      if(d.indexOf('01')===0&&d.length>=16)add(d.slice(2,16));
+      if(d.length>13)[14,13,12,8].forEach(function(n){for(var i=0;i<=d.length-n;i++)add(d.slice(i,i+n))});
+    }
+    return out;
+  }
+
+  function inWh(r){return !activeWh||String(r.warehouse||'').toLowerCase()===activeWh}
+  function pool(){return activeWh?data.filter(inWh):data}
+
+  function lookup(v){
+    var c=candidates(v),i,rows;
+    for(i=0;i<c.length;i++){
+      rows=(index[c[i]]||[]).filter(inWh);
+      if(rows.length)return rows;
+    }
+    var sd=digits(v);
+    if(sd.length>=8){
+      rows=pool().filter(function(r){var b=stripZ(digits(r.code));return b.length>=8&&sd.indexOf(b)>-1});
+      if(rows.length)return rows;
+    }
+    return [];
+  }
+
+  function locBoxes(g){
+    var seen={},h='';
+    g.forEach(function(r){
+      var key=[r.zone,r.location].join('|');
+      if(seen[key]||(!r.zone&&!r.location))return;seen[key]=1;
+      if(r.zone&&r.location)h+='<div class="box"><span>ZONE</span><strong>'+esc(r.zone)+'</strong></div><div class="box"><span>BIN</span><strong>'+esc(r.location)+'</strong></div>';
+      else h+='<div class="box one"><span>'+(r.zone?'ZONE':'LOCATION')+'</span><strong>'+esc(r.zone||r.location)+'</strong></div>';
+    });
+    return h?'<div class="big">'+h+'</div>':'';
+  }
+
+  function card(g){
+    var m=g[0],bcs=[],whs=[],h='<div class="card"><span class="pill">Location Found</span><h2>'+esc(m.name)+'</h2>';
+    if(m.itemcode)h+='<div class="meta">Item code: <b>'+esc(m.itemcode)+'</b></div>';
+    g.forEach(function(r){
+      if(r.code&&bcs.indexOf(r.code)<0)bcs.push(r.code);
+      if(r.warehouse&&whs.indexOf(r.warehouse)<0)whs.push(r.warehouse);
+    });
+    if(bcs.length)h+='<div class="meta">Barcode: '+bcs.map(esc).join(', ')+'</div>';
+    if(whs.length)h+='<div class="meta">Warehouse: '+whs.map(esc).join(', ')+'</div>';
+    var ul={};g.forEach(function(r){if(r.zone||r.location)ul[r.zone+'|'+r.location]=1});
+    var nl=Object.keys(ul).length;
+    if(bcs.length>1)h+='<div class="meta">Stored with multiple barcodes ('+bcs.length+')</div>';
+    if(nl>1)h+='<div class="meta">Stored in '+nl+' locations</div>';
+    h+=locBoxes(g);
+    var d='';
+    Object.keys(LABELS).forEach(function(f){if(m[f])d+='<dt>'+LABELS[f]+'</dt><dd>'+esc(m[f])+'</dd>'});
+    if(d)h+='<dl>'+d+'</dl>';
+    return h+'</div>';
+  }
+
+  function showRows(rows){
+    var groups={},order=[];
+    rows.forEach(function(r){var k=r.itemcode||r.code||r.name;if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(r)});
+    detail.innerHTML=order.map(function(k){return card(groups[k])}).join('');
+  }
+
+  function find(v){
+    v=String(v||'').trim();if(!v)return;
+    var rows=lookup(v);
+    if(rows.length){showRows(rows);beep(true)}
+    else{
+      detail.innerHTML='<div class="card miss"><span class="pill bad">Not Found</span><h2>'+esc(v)+'</h2><div class="meta">No material matches'+(activeWh?' in '+esc(activeWh)+' warehouse':'')+'. Check the code, the warehouse filter, or update the data file.</div></div>';
+      beep(false);
+    }
+    if(matchMedia('(max-width:820px)').matches)detail.scrollIntoView({block:'nearest'});
+  }
+
+  function renderList(){
+    var t=q.value.trim().toLowerCase(),tz=stripZ(t),idx=[],i,m,src=data;
+    for(i=0;i<src.length&&idx.length<200;i++){
+      m=src[i];if(!inWh(m))continue;
+      if(!t||[m.code,m.itemcode,m.name,m.location,m.zone,m.category].join(' ').toLowerCase().indexOf(t)>-1||(tz&&m.code&&stripZ(m.code).indexOf(tz)>-1))idx.push(i);
+    }
+    if(!idx.length){list.innerHTML='<div class="empty">'+(data.length?'No matches.':'No data yet. Upload a CSV or Excel file.')+'</div>';return}
+    list.innerHTML=idx.map(function(i){
+      var m=data[i];
+      return '<button class="item" data-i="'+i+'"><div><b>'+esc(m.name)+'</b><span>'+(m.itemcode?'Item '+esc(m.itemcode):'')+(m.code?' · '+esc(m.code):'')+'</span></div><div class="l">'+esc([m.zone,m.location].filter(Boolean).join(' / '))+'</div></button>';
+    }).join('');
+  }
+
+  function updateCount(){
+    $('count').textContent=pool().length.toLocaleString()+' material'+(pool().length===1?'':'s')+' loaded';
+    var whs=[];data.forEach(function(r){var w=String(r.warehouse||'').trim();if(w&&whs.indexOf(w)<0)whs.push(w)});
+    $('whWrap').hidden=whs.length<2;
+    $('wh').innerHTML='<option value="">All</option>'+whs.map(function(w){return '<option value="'+esc(w.toLowerCase())+'"'+(w.toLowerCase()===activeWh?' selected':'')+'>'+esc(w)+'</option>'}).join('');
+  }
+
+  function setData(rows){
+    if(!rows.length){alert('No materials found. Make sure the first row has headers like Barcode, Metarial, Location, Description.');return}
+    data=rows;activeWh='';buildIndex();updateCount();renderList();scan.focus();
+  }
+
   function handleFile(file){
     if(!file)return;
-    var ext=file.name.split('.').pop().toLowerCase(), rd=new FileReader();
+    var ext=file.name.split('.').pop().toLowerCase(),rd=new FileReader();
     rd.onerror=function(){alert('Could not read that file.')};
     if(ext==='csv'){
       rd.onload=function(){setData(mapRows(parseCSV(String(rd.result).replace(/^\uFEFF/,''))))};
@@ -162,106 +291,39 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
     }else{
       if(typeof XLSX==='undefined'){alert('Excel support did not load. Save the file as CSV and upload again.');return}
       rd.onload=function(){
-        try{
-          var wb=XLSX.read(rd.result,{type:'array'});
-          setData(mapRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})));
-        }catch(e){alert('Could not read that Excel file.')}
+        try{var wb=XLSX.read(rd.result,{type:'array'});setData(mapRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})))}
+        catch(e){alert('Could not read that Excel file.')}
       };
       rd.readAsArrayBuffer(file);
     }
   }
 
-  function setData(rows){
-    if(!rows.length){alert('No materials found. Make sure the first row has headers like Barcode, Metarial, Location, Description.');return}
-    data=rows;renderList();updateCount();
-    detail.innerHTML='';scan.focus();
-  }
-
-  function updateCount(){$('count').textContent=data.length+' material'+(data.length===1?'':'s')+' loaded'}
-
-  function card(g){
-    var m=g[0],h='<div class="detail"><h2>'+esc(m.name)+'</h2>';
-    if(m.itemcode)h+='<div class="ic">Item code: <b>'+esc(m.itemcode)+'</b></div>';
-    var bcs=[],locs=[];
-    g.forEach(function(r){
-      if(r.code&&bcs.indexOf(r.code)<0)bcs.push(r.code);
-      if(r.location&&locs.indexOf(r.location)<0)locs.push(r.location);
-    });
-    if(bcs.length)h+='<div class="bc">Barcode: '+bcs.map(esc).join(', ')+'</div>';
-    if(locs.length)h+='<div>'+locs.map(function(l){return '<span class="loc">'+esc(l)+'</span>'}).join('')+'</div>';
-    if(locs.length>1)h+='<div class="bc">Stored in '+locs.length+' locations</div>';
-    var d='';
-    ['category','quantity','unit','notes'].forEach(function(f){
-      if(m[f])d+='<dt>'+LABELS[f]+'</dt><dd>'+esc(m[f])+'</dd>';
-    });
-    if(d)h+='<dl>'+d+'</dl>';
-    return h+'</div>';
-  }
-
-  function showRows(rows){
-    var groups={},order=[];
-    rows.forEach(function(r){
-      var k=r.itemcode||r.code||r.name;
-      if(!groups[k]){groups[k]=[];order.push(k)}
-      groups[k].push(r);
-    });
-    detail.innerHTML=order.map(function(k){return card(groups[k])}).join('');
-  }
-
-  function find(code){
-    var c=stripZ(code);
-    if(!c)return;
-    var rows=data.filter(function(x){
-      return (x.code&&stripZ(x.code)===c)||(x.itemcode&&stripZ(x.itemcode)===c);
-    });
-    if(rows.length)showRows(rows);
-    else detail.innerHTML='<div class="detail miss"><h2>Not found</h2><div>No material matches "'+esc(code)+'". Check the code or update the data file.</div></div>';
-  }
-
-  function renderList(){
-    var t=q.value.trim().toLowerCase(),tz=stripZ(t),idx=[],i,m;
-    for(i=0;i<data.length&&idx.length<200;i++){
-      m=data[i];
-      if(!t||[m.code,m.itemcode,m.name,m.location,m.category].join(' ').toLowerCase().indexOf(t)>-1||(tz&&m.code&&stripZ(m.code).indexOf(tz)>-1))idx.push(i);
-    }
-    if(!idx.length){list.innerHTML='<div class="empty">'+(data.length?'No matches.':'No data yet.')+'</div>';return}
-    list.innerHTML=idx.map(function(i){
-      var m=data[i];
-      return '<button class="item" data-i="'+i+'"><div><b>'+esc(m.name)+'</b><span>'+(m.itemcode?'Item '+esc(m.itemcode):'')+(m.code?' · '+esc(m.code):'')+'</span></div><div class="l">'+esc(m.location)+'</div></button>';
-    }).join('');
-  }
-
-  scan.addEventListener('keydown',function(e){
-    if(e.key==='Enter'){e.preventDefault();find(scan.value);scan.select()}
+  // events
+  scan.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);find(scan.value);scan.value=''}});
+  var tm;
+  scan.addEventListener('input',function(){ // scanners that type long QR codes without Enter
+    clearTimeout(tm);var v=scan.value.trim();
+    if(v.length>=13)tm=setTimeout(function(){find(v);scan.value=''},220);
   });
-  $('goBtn').onclick=function(){find(scan.value);scan.select()};
+  $('goBtn').onclick=function(){find(scan.value);scan.value='';scan.focus()};
   q.addEventListener('input',renderList);
+  $('wh').addEventListener('change',function(){activeWh=this.value;updateCount();renderList();detail.innerHTML='';scan.focus()});
   list.addEventListener('click',function(e){
     var b=e.target.closest('.item');
-    if(b){
-      var m=data[+b.getAttribute('data-i')],c=m.itemcode||m.code;
-      scan.value=c;
-      if(c)find(c);else showRows([m]);
-      window.scrollTo({top:0,behavior:'smooth'});
-    }
+    if(b){var m=data[+b.getAttribute('data-i')],c=m.code||m.itemcode;showRows(c?lookup(c).filter(function(r){return r===m||true}):[m]);window.scrollTo({top:0,behavior:'smooth'})}
   });
   $('fileIn').addEventListener('change',function(e){handleFile(e.target.files[0]);e.target.value=''});
   $('tplBtn').onclick=function(){
-    var csv='Barcode,Metarial,Location,Description\n4064666580081,218769,A01-R01-001,Wella Pro Repair Leave In Trt 140Ml\n';
-    var a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-    a.download='Material data.csv';a.click();
+    var csv='Barcode,Metarial,Location,Description,Zone,Warehouse\n4064666580081,218769,A01-R01-001,Wella Pro Repair Leave In Trt 140Ml,A01,Jeddah\n';
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Material data.csv';a.click();
   };
   var drop=$('drop');
   ['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over')})});
   ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over')})});
   drop.addEventListener('drop',function(e){handleFile(e.dataTransfer.files[0])});
+  document.addEventListener('click',function(e){if(!e.target.closest('input,button,label,select,.btn'))scan.focus()});
 
-  // keep the scan box ready for the scanner
-  document.addEventListener('click',function(e){
-    if(!e.target.closest('input,button,label,.btn'))scan.focus();
-  });
-
+  // camera scanning (Chrome on Android)
   var camStream=null,camTimer=null;
   function stopCam(){clearInterval(camTimer);if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}$('camWrap').hidden=true}
   $('camStop').onclick=stopCam;
@@ -272,21 +334,20 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500}
       camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
       var v=$('cam');v.srcObject=camStream;$('camWrap').hidden=false;await v.play();
       camTimer=setInterval(async function(){
-        try{var r=await det.detect(v);if(r.length){var val=r[0].rawValue;scan.value=val;find(val);stopCam()}}catch(e){}
+        try{var r=await det.detect(v);if(r.length){var val=r[0].rawValue;stopCam();find(val)}}catch(e){}
       },300);
     }catch(e){stopCam();alert('Could not open the camera. Allow camera permission and try again.')}
   };
   if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
 
+  // auto-load the data file sitting next to index.html
   function fetchTxt(u){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()})}
-  function loadFile(){
-    fetchTxt('Material data.csv').catch(function(){return fetchTxt('material-data.csv')}).then(function(t){
-      data=mapRows(parseCSV(t.replace(/^\uFEFF/,'')));renderList();updateCount();
-    }).catch(function(){
-      list.innerHTML='<div class="empty">Could not load "Material data.csv". Make sure it is in the same folder as index.html, or use Upload data.</div>';
-    });
-  }
-  renderList();updateCount();scan.focus();loadFile();
+  fetchTxt('Material data.csv').catch(function(){return fetchTxt('material-data.csv')}).then(function(t){
+    data=mapRows(parseCSV(t.replace(/^\uFEFF/,'')));buildIndex();updateCount();renderList();
+  }).catch(function(){
+    list.innerHTML='<div class="empty">Could not load "Material data.csv". Keep it in the same folder as index.html, or use Upload data.</div>';
+  });
+  renderList();updateCount();scan.focus();
 })();
 </script>
 </body>
